@@ -68,6 +68,8 @@ struct AppCommands: Commands {
                 .keyboardShortcut("f")
             Button("Bildschirm leeren") { store.clearScreen() }
                 .keyboardShortcut("k")
+            Button("Spracheingabe") { store.toggleDictation() }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
         }
         CommandMenu("Sitzung") {
             Button("Befehlspalette") { store.showPalette.toggle() }

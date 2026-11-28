@@ -20,8 +20,10 @@ Apart from that it behaves like Terminal.app.
 | **Sessions** | Rename by double-click, color, icon, pin, reorder by dragging, duplicate |
 | **Live status** | Current folder and foreground process (`claude`, `npm`, `ssh` …) right in the sidebar |
 | **Background activity** | Dot for new output, green check when a longer command finishes, bell |
-| **Restore** | Sessions survive a restart: name, color, notes and last folder. Optional one-time startup command (e.g. `claude --resume <id>`) |
-| **Drag & drop** | Drop files into the terminal to paste their escaped path, drop a Finder folder on the sidebar to open a session there |
+| **Restore** | Sessions survive a restart: name, color, notes and last folder. Running Claude Code conversations are resumed automatically (`claude --resume <id>`) |
+| **Voice input** | Mic button or ⌘⇧A: record with a live level meter, ↩ inserts the whole message (without sending), esc discards. Apple speech recognition, on-device when available |
+| **Files** | Drop files into the terminal or paste them after ⌘C in Finder to get their escaped path. Drop a Finder folder on the sidebar to open a session there |
+| **Quiet while working** | Selections survive streaming output, and the cursor doesn't flicker while programs like Claude Code redraw |
 | **Command palette** | ⌘P searches sessions, snippets, themes and actions |
 | **Snippets** | Saved commands, run with one click or just insert |
 | **Notes** | Inspector (⌘I) with notes and details per session |
@@ -60,6 +62,7 @@ The app UI is in German.
 | ⌘I | Notes & details |
 | ⌘F | Find |
 | ⌘K | Clear screen |
+| ⌘⇧A | Voice input (↩ insert, esc discard) |
 | ⌘+ / ⌘- / ⌘0 | Font size |
 | ⌘⌥+ / ⌘⌥- | More / less opaque |
 | ⌘⇧O | Reveal folder in Finder |
@@ -68,7 +71,8 @@ The app UI is in German.
 ## Good to know
 
 - **Data:** sessions, snippets and settings live in `~/Library/Application Support/DRETerm/state.json`.
-- **Running programs** don't survive an app restart. The session comes back with a fresh shell in its last folder.
+- **Running programs** don't survive an app restart. The session comes back with a fresh shell in its last folder. Claude Code is the exception: DRETerm tracks which conversation runs where (`resume.json`) and resumes it when you open the session.
+- **Voice input** needs Dictation enabled (System Settings > Keyboard > Dictation). The app is ad-hoc signed, so macOS may ask for microphone and speech recognition access again after a rebuild.
 - **SwiftTerm is pinned to 1.18.0.** Newer versions need Swift 6 and a newer toolchain.
 - **The "DRE Violett" theme** uses the colors of [david-reuchlein.de](https://www.david-reuchlein.de/).
 
@@ -78,7 +82,8 @@ The app UI is in German.
 Sources/DRETerm/
   DRETermApp.swift        App, menus, shortcuts
   Store.swift             State, persistence, one terminal view per session, process poll
-  DRETerminalView.swift   Terminal view, drag & drop
+  DRETerminalView.swift   Terminal view, drag & drop, paste, cursor handling
+  SpeechInput.swift       Voice input and level meter
   ProcInfo.swift          Folder and foreground process from the kernel
   Models.swift            Session, snippet, settings
   Theme.swift             Color schemes

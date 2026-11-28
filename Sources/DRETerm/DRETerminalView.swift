@@ -34,6 +34,26 @@ final class DRETerminalView: LocalProcessTerminalView {
         return true
     }
 
+    /// ⌘V wie in Terminal.app: im Finder kopierte Dateien/Ordner -> maskierte Pfade statt nur Dateiname
+    override func paste(_ sender: Any) {
+        let pb = NSPasteboard.general
+        guard let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+              !urls.isEmpty else {
+            super.paste(sender)
+            return
+        }
+        pasteText(urls.map { Self.shellEscape($0.path) }.joined(separator: " "))
+    }
+
+    /// Text wie eingefügt senden (Bracketed Paste, damit z. B. Claude Code nicht vorzeitig abschickt).
+    func pasteText(_ text: String) {
+        if terminal.bracketedPasteMode {
+            send(txt: "\u{1b}[200~" + text + "\u{1b}[201~")
+        } else {
+            send(txt: text)
+        }
+    }
+
     static func shellEscape(_ path: String) -> String {
         let special = Set(" \t()[]{}'\"&;|<>*?$`!#~\\=,^%")
         var out = ""
@@ -46,9 +66,42 @@ final class DRETerminalView: LocalProcessTerminalView {
 
     required init?(coder: NSCoder) { fatalError("not supported") }
 
+    // MARK: Ruhiger Cursor
+
+    /// Will das Programm den Cursor sehen (DECTCEM ?25h/?25l)?
+    private var appWantsCaret = true
+    /// Was gerade tatsächlich angezeigt wird.
+    private var caretShown = true
+    private var inFeed = false
+
     override func dataReceived(slice: ArraySlice<UInt8>) {
+        // Markierung bleibt bei laufender Ausgabe erhalten, solange das Programm keine Maus will
+        // (SwiftTerm löscht sie sonst bei jedem Datenpaket).
+        allowMouseReporting = terminal.mouseMode != .off
+
+        // Programme wie Claude Code blenden den Cursor bei jeder Neuzeichnung aus und wieder ein.
+        // Erst am Ende des Datenpakets anwenden, damit diese Zwischenschritte nie sichtbar werden.
+        inFeed = true
         super.dataReceived(slice: slice)
+        inFeed = false
+        applyCaret()
         onActivity?()
+    }
+
+    private func applyCaret() {
+        guard appWantsCaret != caretShown else { return }
+        caretShown = appWantsCaret
+        if appWantsCaret { super.showCursor(source: terminal) } else { super.hideCursor(source: terminal) }
+    }
+
+    override func showCursor(source: Terminal) {
+        appWantsCaret = true
+        if !inFeed { applyCaret() }
+    }
+
+    override func hideCursor(source: Terminal) {
+        appWantsCaret = false
+        if !inFeed { applyCaret() }
     }
 
     override func bell(source: Terminal) {

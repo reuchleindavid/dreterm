@@ -30,6 +30,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Für die Spracheingabe ins Terminal.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Wandelt deine Spracheingabe in Text für das Terminal um.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>CFBundleDevelopmentRegion</key><string>de</string>
 </dict></plist>

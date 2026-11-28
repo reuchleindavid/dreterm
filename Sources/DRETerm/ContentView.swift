@@ -21,6 +21,7 @@ struct ContentView: View {
         .navigationSubtitle(store.selected.map { subtitle(for: $0) } ?? "")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                DictationButton()
                 Button { store.showPalette.toggle() } label: {
                     Label("Befehlspalette", systemImage: "command")
                 }
@@ -59,6 +60,7 @@ struct DetailView: View {
                         ExitedBanner(id: id)
                     }
                 }
+                .overlay(alignment: .bottom) { SpeechOverlay() }
             if store.settings.showStatusBar { StatusBar() }
         }
         .background(WindowGlass(color: store.theme.nsBackground,
@@ -78,6 +80,19 @@ struct TerminalContainer: NSViewRepresentable {
     }
 
     func updateNSView(_ host: TerminalHostView, context: Context) {}
+}
+
+struct DictationButton: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject var speech = SpeechInput.shared
+
+    var body: some View {
+        Button { store.toggleDictation() } label: {
+            Label("Spracheingabe", systemImage: speech.isActive ? "mic.fill" : "mic")
+        }
+        .foregroundStyle(speech.isActive ? Color.red : Color.primary)
+        .help(speech.isActive ? "Aufnahme beenden und einfügen (↩)" : "Spracheingabe (⌘⇧A)")
+    }
 }
 
 struct ExitedBanner: View {

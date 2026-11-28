@@ -32,7 +32,7 @@ struct Theme: Identifiable, Equatable {
     static let all: [Theme] = [
         // Abgeleitet von david-reuchlein.de (--bg, --primary, --accent, --gold, --success, --text)
         Theme(id: "dre-violett", name: "DRE Violett", isDark: true,
-              background: "#0F0A1A", foreground: "#F4F0FF", cursor: "#C084FC", selection: "#2D1B69", accent: "#8B5CF6",
+              background: "#0F0A1A", foreground: "#F4F0FF", cursor: "#C084FC", selection: "#6D4BC4", accent: "#8B5CF6",
               ansi: ["#1E1433", "#FF6B8B", "#34D399", "#F5E663", "#8B9CFF", "#C084FC", "#67E8F9", "#BCB2DA",
                      "#8579A6", "#FF8FA8", "#6EE7B7", "#FAF089", "#A5B8FF", "#D8B4FE", "#A5F3FC", "#F4F0FF"]),
         Theme(id: "dre-night", name: "DRE Night", isDark: true,

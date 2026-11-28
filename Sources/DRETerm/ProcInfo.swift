@@ -31,6 +31,14 @@ enum ProcInfo {
         return String(cString: buf)
     }
 
+    /// Gesprächs-ID einer laufenden Claude-Code-Instanz (Claude führt sie in ~/.claude/sessions/<pid>.json).
+    static func claudeSessionID(pid: pid_t) -> String? {
+        let url = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".claude/sessions/\(pid).json")
+        guard let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return obj["sessionId"] as? String
+    }
+
     static var userShell: String {
         if let pw = getpwuid(getuid()), let sh = pw.pointee.pw_shell {
             let s = String(cString: sh)

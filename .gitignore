@@ -5,3 +5,4 @@ dist/
 # interne Notizen
 STAND.md
 CLAUDE.md
+Scripts/snapshot_resume.py

@@ -19,6 +19,12 @@ final class Store: NSObject, ObservableObject {
 
     private var views: [UUID: DRETerminalView] = [:]
     private var busySince: [UUID: Date] = [:]
+    /// Bildschirmtext beim Verlassen einer Sitzung; Punkt nur, wenn sich der sichtbare Text danach ändert
+    private var screenSnapshot: [UUID: Int] = [:]
+    private var pendingOutput: Set<UUID> = []
+    /// DRETerm-Sitzung -> laufendes Claude-Gespräch, live gepflegt in resume.json.
+    /// Beim nächsten Start wird daraus `claude --resume <id>` (eigene Datei, damit es auch Abstürze übersteht).
+    private var resumeIDs: [UUID: String] = [:]
     private var saveWork: DispatchWorkItem?
     private var pollTimer: Timer?
     weak var host: TerminalHostView?
@@ -34,6 +40,10 @@ final class Store: NSObject, ObservableObject {
             .appendingPathComponent("DRETerm", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("state.json")
+    }
+
+    private static var resumeURL: URL {
+        stateURL.deletingLastPathComponent().appendingPathComponent("resume.json")
     }
 
     override init() {
@@ -60,6 +70,7 @@ final class Store: NSObject, ObservableObject {
         if selectedID == nil || !sessions.contains(where: { $0.id == selectedID }) {
             selectedID = sessions.first?.id
         }
+        loadResume()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
@@ -83,6 +94,44 @@ final class Store: NSObject, ObservableObject {
         enc.outputFormatting = [.prettyPrinted]
         if let data = try? enc.encode(state) {
             try? data.write(to: Self.stateURL, options: .atomic)
+        }
+    }
+
+    // MARK: Spracheingabe
+
+    /// ⌘⇧A: Aufnahme starten/beenden. Der Text landet in der Sitzung, die beim Start ausgewählt war.
+    func toggleDictation() {
+        let speech = SpeechInput.shared
+        if speech.isActive {
+            speech.toggle { _ in }
+            return
+        }
+        guard let v = selectedView else { return }
+        speech.toggle { [weak self, weak v] text in
+            guard let v else { return }
+            v.pasteText(text)
+            if self?.selectedView === v { self?.host?.focus() }
+        }
+    }
+
+    // MARK: Claude-Gespräche über Neustarts
+
+    private func loadResume() {
+        guard let data = try? Data(contentsOf: Self.resumeURL),
+              let map = try? JSONDecoder().decode([String: String].self, from: data) else { return }
+        for (key, sid) in map {
+            guard let id = UUID(uuidString: key), let i = sessions.firstIndex(where: { $0.id == id }) else { continue }
+            resumeIDs[id] = sid
+            if sessions[i].startupCommand?.isEmpty ?? true {
+                sessions[i].startupCommand = "claude --resume \(sid)"
+            }
+        }
+    }
+
+    private func saveResume() {
+        let map = Dictionary(uniqueKeysWithValues: resumeIDs.map { ($0.key.uuidString, $0.value) })
+        if let data = try? JSONEncoder().encode(map) {
+            try? data.write(to: Self.resumeURL, options: .atomic)
         }
     }
 
@@ -138,6 +187,8 @@ final class Store: NSObject, ObservableObject {
         v.nativeBackgroundColor = t.nsBackground
         v.caretColor = NSColor(hex: t.cursor)
         v.selectedTextBackgroundColor = NSColor(hex: t.selection)
+        // SwiftTerm malt markierten Text sonst schwarz
+        v.selectedTextForegroundColor = t.isDark ? .white : t.nsForeground
         v.font = Self.font(named: s.fontName, size: s.fontSize)
         v.backgroundOpacity = 0 // Hintergrund malt der Host (Glas + Tönung)
         try? v.setUseMetal(s.useMetal)
@@ -164,23 +215,56 @@ final class Store: NSObject, ObservableObject {
         if r != before { runtime[id] = r }
     }
 
+    /// Nur vormerken: Claude Code & Co. schicken ständig Neuzeichnungen ohne neuen Inhalt.
+    /// Ob sich wirklich etwas geändert hat, prüft `checkPendingOutput` im 1-s-Poll.
     private func markActivity(_ v: DRETerminalView) {
         guard v.sessionID != selectedID, Date().timeIntervalSince(v.startedAt) > 2 else { return }
-        if runtime[v.sessionID]?.hasActivity != true {
-            update(v.sessionID) { $0.hasActivity = true }
+        pendingOutput.insert(v.sessionID)
+    }
+
+    private func screenHash(_ v: DRETerminalView) -> Int {
+        var h = Hasher()
+        for r in 0..<v.terminal.rows {
+            h.combine(v.terminal.getLine(row: r)?.translateToString(trimRight: true) ?? "")
         }
+        return h.finalize()
+    }
+
+    private func checkPendingOutput() {
+        for id in pendingOutput {
+            guard id != selectedID, let v = views[id] else { continue }
+            let h = screenHash(v)
+            if let old = screenSnapshot[id] {
+                if h != old, runtime[id]?.hasActivity != true { update(id) { $0.hasActivity = true } }
+            } else {
+                screenSnapshot[id] = h // noch kein Stand gemerkt (z. B. nie ausgewählt): ab jetzt vergleichen
+            }
+        }
+        pendingOutput.removeAll()
     }
 
     private func poll() {
+        checkPendingOutput()
+        var resumeChanged = false
+        defer { if resumeChanged { saveResume() } }
         for (id, v) in views {
             guard v.process.running else { continue }
             let shellPid = v.process.shellPid
             var dir: String?
             var procName = ""
             var idle = true
+            var claudeID: String?
             if let fg = ProcInfo.foregroundGroup(fd: v.process.childfd), fg != shellPid {
                 idle = false
                 procName = ProcInfo.name(of: fg)
+                claudeID = ProcInfo.claudeSessionID(pid: fg)
+            }
+            if let claudeID {
+                if resumeIDs[id] != claudeID { resumeIDs[id] = claudeID; resumeChanged = true }
+            } else if resumeIDs[id] != nil, Date().timeIntervalSince(v.startedAt) > 15,
+                      sessions.first(where: { $0.id == id })?.startupCommand == nil {
+                resumeIDs[id] = nil // Claude in dieser Sitzung beendet
+                resumeChanged = true
             }
             dir = ProcInfo.cwd(of: shellPid)
 
@@ -205,6 +289,8 @@ final class Store: NSObject, ObservableObject {
     private func selectionChanged(from old: UUID?) {
         guard old != selectedID else { return }
         scheduleSave()
+        if let old, let v = views[old] { screenSnapshot[old] = screenHash(v) }
+        if let id = selectedID { screenSnapshot[id] = nil; pendingOutput.remove(id) }
         if let id = selectedID {
             update(id) { $0.hasActivity = false; $0.finishedInBackground = false; $0.bell = false }
         }
@@ -274,6 +360,9 @@ final class Store: NSObject, ObservableObject {
         }
         runtime[id] = nil
         busySince[id] = nil
+        if resumeIDs.removeValue(forKey: id) != nil { saveResume() }
+        screenSnapshot[id] = nil
+        pendingOutput.remove(id)
         let wasSelected = selectedID == id
         sessions.remove(at: idx)
         if sessions.isEmpty {
