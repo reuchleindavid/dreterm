@@ -48,6 +48,21 @@ final class SpeechInput: ObservableObject {
         }
     }
 
+    /// Nur für Screenshots (SnapshotMode): Aufnahme-Anzeige ohne Mikrofon.
+    func showDemo(text t: String) {
+        text = t
+        startedAt = Date().addingTimeInterval(-14)
+        levels = (0..<Self.barCount).map { i in
+            CGFloat(0.2 + 0.7 * abs(sin(Double(i) * 0.55)) * Double.random(in: 0.55...1))
+        }
+        state = .recording
+    }
+
+    func endDemo() {
+        state = .idle
+        text = ""
+    }
+
     /// Aufnahme verwerfen, nichts einfügen.
     func cancel() {
         guard state != .idle else { return }

@@ -36,8 +36,10 @@ final class Store: NSObject, ObservableObject {
     // MARK: Start / Persistenz
 
     private static var stateURL: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("DRETerm", isDirectory: true)
+        // DRETERM_DATA_DIR: eigener Datenordner, z. B. für eine zweite Instanz mit Demo-Sitzungen
+        let dir = ProcessInfo.processInfo.environment["DRETERM_DATA_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("DRETerm", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("state.json")
     }

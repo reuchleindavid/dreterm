@@ -13,6 +13,10 @@ Apart from that it behaves like Terminal.app.
 
 ![DRETerm](docs/screenshot.png)
 
+| Voice input | Command palette |
+|---|---|
+| ![Voice input](docs/voice.png) | ![Command palette](docs/palette.png) |
+
 ## Features
 
 | | |
@@ -76,6 +80,12 @@ The app UI is in German.
 - **SwiftTerm is pinned to 1.18.0.** Newer versions need Swift 6 and a newer toolchain.
 - **The "DRE Violett" theme** uses the colors of [david-reuchlein.de](https://www.david-reuchlein.de/).
 
+## Screenshots
+
+The images in `docs/` come from a second instance with demo sessions, so no real projects end up in the repo.
+`DRETERM_DATA_DIR` gives that instance its own data folder, `DRETERM_SNAPSHOT=<folder>` makes it capture its own
+window (`main.png`, `palette.png`, `voice.png`) and quit. No screen recording permission needed.
+
 ## Layout
 
 ```
@@ -84,6 +94,7 @@ Sources/DRETerm/
   Store.swift             State, persistence, one terminal view per session, process poll
   DRETerminalView.swift   Terminal view, drag & drop, paste, cursor handling
   SpeechInput.swift       Voice input and level meter
+  SnapshotMode.swift      README screenshots of the own window
   ProcInfo.swift          Folder and foreground process from the kernel
   Models.swift            Session, snippet, settings
   Theme.swift             Color schemes

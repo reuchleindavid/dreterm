@@ -123,7 +123,7 @@ enum SessionIcons {
 
 extension String {
     var abbreviatingHome: String {
-        let home = NSHomeDirectory()
+        let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
         if self == home { return "~" }
         if hasPrefix(home + "/") { return "~" + dropFirst(home.count) }
         return self
